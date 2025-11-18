@@ -1,0 +1,119 @@
+version: '3.8'
+
+services:
+  tpbank-api:
+    image: davidtheheroes/tpbank-api-unofficial:v1.0.0
+    container_name: tpbank-api-production
+    restart: unless-stopped
+    ports:
+      - "8089:8089"
+    depends_on:
+      - redis
+    environment:
+      # Server Configuration
+      SERVER_PORT: "8089"
+      SERVER_MODE: "release" # debug, release
+      SERVER_READ_TIMEOUT: "10s"
+      SERVER_WRITE_TIMEOUT: "10s"
+
+      # TPBank Configuration - THAY ĐỔI THÔNG TIN CỦA BẠN
+      TPBANK_BASE_URL: "https://ebank.tpb.vn/gateway/api"
+      TPBANK_USERNAME: "your_phone_number_bank"              # Số điện thoại đăng nhập TPBank
+      TPBANK_PASSWORD: "your_password_here"      # Mật khẩu đăng nhập TPBank
+      TPBANK_DEVICE_ID: "your_device_id_here"    # Device ID từ localStorage.deviceId
+      TPBANK_ACCOUNT_NUMBER: "your_account_number_bank_here"       # Số tài khoản cần lấy giao dịch
+      TPBANK_APP_VERSION: "2025.10.17"
+      TPBANK_PLATFORM: "WEB"
+
+      # CronJob Configuration
+      CRONJOB_ENABLED: "true"
+      CRONJOB_SCHEDULE: "0 */5 * * * *"         # Chạy mỗi 5 phút
+      CRONJOB_FETCH_DAYS: "7"                   # Lấy giao dịch 7 ngày gần nhất
+      CRONJOB_MAX_RETRIES: "3"
+      CRONJOB_RETRY_DELAY: "5s"
+      CRONJOB_TIMEOUT_PER_REQUEST: "30s"
+
+      # Logger Configuration
+      LOGGER_LEVEL: "info"                      # debug, info, warn, error
+      LOGGER_OUTPUT_PATH: "/logs/app.log"
+      LOGGER_ERROR_PATH: "/logs/error.log"
+      LOGGER_ENCODING: "json"                   # json, console
+
+      # Webhook Configuration - THAY ĐỔI URL WEBHOOK CỦA BẠN
+      WEBHOOK_ENABLED: "true"
+      WEBHOOK_URL: "https://your-webhook-url.com/transactions"  # URL nhận thông báo giao dịch
+      WEBHOOK_METHOD: "POST"
+      WEBHOOK_TIMEOUT: "30s"
+      WEBHOOK_RETRY_COUNT: "3"
+      WEBHOOK_RETRY_DELAY: "2s"
+      
+      # Webhook Filter Type - LỌC LOẠI GIAO DỊCH GỬI VỀ WEBHOOK
+      WEBHOOK_FILTER_TYPE: "all"                                # all: tất cả | money_in: chỉ nhận tiền | transfer_out: chỉ chuyển đi | both: cả nhận và chuyển | custom: tùy chỉnh
+      # WEBHOOK_FILTER_CATEGORY: "transaction_CategoryMoneyIn,transaction_CategoryTransfer"  # Uncomment để dùng custom filter
+      
+      WEBHOOK_HEADER_CONTENT_TYPE: "application/json"
+      WEBHOOK_HEADER_X_API_KEY: "your-secret-key"               # API key của webhook server
+
+      # Redis Configuration - PHÁT HIỆN GIAO DỊCH MỚI
+      REDIS_ENABLED: "true"
+      REDIS_URL: "redis:6379"
+      REDIS_PASSWORD: "your_redis_password_here"                # Mật khẩu Redis
+      REDIS_DB: "0"
+
+      # Telegram Configuration - NHẬN THÔNG BÁO REAL-TIME
+      TELEGRAM_ENABLED: "true"
+      TELEGRAM_BOT_TOKEN: "123456:ABC-DEF..."                   # Token từ @BotFather
+      TELEGRAM_CHAT_ID: "123456789"                             # Chat ID của bạn
+
+      # Timezone
+      TZ: "Asia/Ho_Chi_Minh"
+
+    volumes:
+      # Mount logs directory
+      - ./logs:/logs
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+    # Network
+    networks:
+      - tpbank-network
+
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Redis Service - LƯU TRỮ GIAO DỊCH ĐÃ XỬ LÝ
+  redis:
+    image: redis:7-alpine
+    container_name: tpbank-redis
+    restart: unless-stopped
+    command: redis-server --requirepass your_redis_password_here
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - tpbank-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+networks:
+  tpbank-network:
+    driver: bridge
+
+volumes:
+  redis-data:
