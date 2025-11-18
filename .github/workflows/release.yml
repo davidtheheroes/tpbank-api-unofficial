@@ -7,10 +7,34 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag name for the release (e.g., v1.0.0)'
+        description: 'Tag name (v1.0.0)'
         required: true
         default: 'v1.0.0'
         type: string
+      release_title:
+        description: 'Release title'
+        required: false
+        type: string
+        default: ''
+      release_notes:
+        description: 'Release notes'
+        required: false
+        type: string
+        default: |
+          ## ✨ What's New
+          - New feature here
+          
+          ## 🐛 Bug Fixes
+          - Bug fix here
+      prerelease:
+        description: 'Mark as pre-release?'
+        required: false
+        type: boolean
+        default: false
+      draft:
+        description: 'Create as draft?'
+        required: false
+        type: boolean
 
 permissions:
   contents: write
@@ -23,30 +47,23 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
       
-      - name: Get latest Docker image tag
-        id: docker-tag
-        run: |
-          IMAGE_NAME="davidtheheroes/tpbank-api-unofficial"
-          LATEST_TAG=$(curl -s "https://hub.docker.com/v2/repositories/${IMAGE_NAME}/tags/?page_size=1" | jq -r '.results[0].name')
-          echo "latest_tag=${LATEST_TAG}" >> $GITHUB_OUTPUT
-          echo "Latest Docker tag: ${LATEST_TAG}"
-      
-      - name: Pull Docker image
-        run: |
-          docker pull davidtheheroes/tpbank-api-unofficial:${{ steps.docker-tag.outputs.latest_tag }}
-      
       - name: Create Release
         uses: softprops/action-gh-release@v1
         with:
           tag_name: ${{ github.event.inputs.tag_name || github.ref_name }}
+          name: ${{ github.event.inputs.release_title || github.event.inputs.tag_name || github.ref_name }}
+          draft: ${{ github.event.inputs.draft || false }}
+          prerelease: ${{ github.event.inputs.prerelease || false }}
           generate_release_notes: true
           body: |
-            ## Docker Image
+            ## 🐳 Docker Image
             Latest Docker image: `davidtheheroes/tpbank-api-unofficial:${{ steps.docker-tag.outputs.latest_tag }}`
             
-            Pull command:
-            ```bash
-                        docker pull davidtheheroes/tpbank-api-unofficial:${{ steps.docker-tag.outputs.latest_tag }}
-            ```
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            ### Pull command:
+              ```bash
+                    docker pull davidtheheroes/tpbank-api-unofficial:${{ steps.docker-tag.outputs.latest_tag }}
+              ```
+            
+            ---
+            
+            ${{ github.event.inputs.release_notes || '' }}
